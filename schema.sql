@@ -59,3 +59,12 @@ create policy "own rows" on public.visits    for all to authenticated
   using (owner_id = auth.uid()) with check (owner_id = auth.uid());
 create policy "own rows" on public.followups for all to authenticated
   using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+
+-- ── 2026-12-16 추가: 담당·출처 (심방후속-등록 스킬용) ──
+alter table public.followups add column if not exists assignee text;   -- 담당(비우면 목회자 본인). 예: 순장, 교구, 국희영 집사
+alter table public.followups add column if not exists source text;     -- 출처 키(중복 방지). 예: voxmark:2026-12-15/201순#1
+alter table public.visits    add column if not exists source text;
+alter table public.members   add column if not exists source text;     -- 예: ohjic:201순:정병옥
+do $$ begin alter table public.followups add constraint followups_owner_source unique (owner_id, source); exception when duplicate_object or duplicate_table then null; end $$;
+do $$ begin alter table public.visits    add constraint visits_owner_source    unique (owner_id, source); exception when duplicate_object or duplicate_table then null; end $$;
+do $$ begin alter table public.members   add constraint members_owner_source   unique (owner_id, source); exception when duplicate_object or duplicate_table then null; end $$;

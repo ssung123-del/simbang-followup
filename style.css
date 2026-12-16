@@ -223,3 +223,4 @@ body.login #tabs, body.login #fab { display: none; }
 .login-form .btn { justify-content: center; }
 .login-form[hidden] { display: none; }
 body.login #top .icon-btn { display: none; }
+.asg { background: #eef0f6; color: #46507a; border-radius: 99px; padding: 0 8px; font-weight: 600; }

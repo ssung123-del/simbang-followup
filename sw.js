@@ -1,5 +1,5 @@
 // 앱 화면 파일만 캐시합니다(성도 데이터는 캐시하지 않음). 항상 새 버전을 먼저 받고, 오프라인이면 캐시로 엽니다.
-const CACHE = 'svft-v4';
+const CACHE = 'svft-v5';
 const ASSETS = ['./', './index.html', './style.css', './app.js', './config.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (e) => {

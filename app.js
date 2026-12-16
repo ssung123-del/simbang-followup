@@ -129,6 +129,7 @@ function itemRow(f) {
       <div class="meta">
         ${m ? `<span class="who" data-act="openM" data-id="${m.id}">${esc(m.name)}${m.soon ? ' · ' + esc(m.soon) : ''}</span>` : ''}
         ${f.due ? `<span class="due ${dueCls}">${f.done_at ? shortDate(f.due) : dueLabel(f.due)}</span>` : ''}
+        ${f.assignee ? `<span class="asg">담당 ${esc(f.assignee)}</span>` : ''}
         ${f.repeat_days ? `<span>🔁 ${f.repeat_days}일</span>` : ''}
         ${f.done_at ? `<span>완료 ${shortDate(isoToYmd(f.done_at))}</span>` : ''}
       </div>
@@ -414,6 +415,8 @@ function openFollowup(f = {}, preset = {}) {
     </div>
     <label for="f-title">할 일</label>
     <input id="f-title" name="title" required maxlength="200" value="${esc(v.title || '')}" placeholder="예: 수술 경과 전화드리기">
+    <label for="f-asg">담당 <small>비우면 내가 할 일 · 예: 순장, 교구, 본인</small></label>
+    <input id="f-asg" name="assignee" maxlength="40" value="${esc(v.assignee || '')}" placeholder="내가 할 일이면 비워 두세요">
     <label>유형</label>
     <div class="chips">${Object.entries(KINDS).map(([k, [e, n]]) => `<label class="chip"><input type="radio" name="kind" value="${k}" ${v.kind === k ? 'checked' : ''}><span>${e} ${n}</span></label>`).join('')}</div>
     <label for="f-due">날짜 <small>비워 두면 체크리스트로 갑니다</small></label>
@@ -447,6 +450,7 @@ function openFollowup(f = {}, preset = {}) {
         priority: +fd.get('priority') || 0,
         repeat_days: +fd.get('repeat_days') || null,
         memo: fd.get('memo').trim() || null,
+        assignee: (fd.get('assignee') || '').trim() || null,
       };
       if (fd.has('done_note')) row.done_note = fd.get('done_note').trim() || null;
       run(async () => {
@@ -473,7 +477,7 @@ function openComplete(f) {
     el.querySelector('#cf').onsubmit = (e) => {
       e.preventDefault();
       const note = new FormData(e.target).get('note').trim();
-      const { id, created_at, done_at, done_note, owner_id, ...rest } = f;
+      const { id, created_at, done_at, done_note, owner_id, source, ...rest } = f;
       run(async () => {
         await db.update('followups', f.id, { done_at: new Date().toISOString(), done_note: note || null });
         if (f.repeat_days) await db.insert('followups', { ...rest, due: addDays(today(), f.repeat_days) });
