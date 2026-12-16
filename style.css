@@ -221,3 +221,5 @@ body.login #tabs, body.login #fab { display: none; }
 .login-form { display: flex; flex-direction: column; gap: 10px; max-width: 320px; margin: 22px auto 0; }
 .login-form input { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; font-size: 16px; text-align: center; }
 .login-form .btn { justify-content: center; }
+.login-form[hidden] { display: none; }
+body.login #top .icon-btn { display: none; }
