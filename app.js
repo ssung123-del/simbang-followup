@@ -147,11 +147,14 @@ const fold = (title, items) => items.length
   ? `<details class="sec"><summary>${title} <b>${items.length}</b></summary>${listHtml(items)}</details>` : '';
 const stat = (label, n, cls = '') => `<div class="stat ${cls} ${n ? '' : 'zero'}"><b>${n}</b><span>${label}</span></div>`;
 
+const pwNudge = () => (sb && user && !user.user_metadata?.has_password)
+  ? '<div class="banner">다음부터 메일 없이 로그인하려면 비밀번호를 정해 두세요. <button class="btn-sm" data-act="setPw">비밀번호 정하기</button></div>' : '';
+
 function viewToday() {
   const t = today(), wk = addDays(t, 7);
   setHead('오늘', longDate(t));
   if (!S.followups.length && !S.members.length) {
-    return `<div class="empty pad">
+    return `${pwNudge()}<div class="empty pad">
       <p style="font-size:40px;margin:0">🌱</p>
       <p><b>아직 등록된 후속조치가 없습니다.</b><br>오른쪽 아래 ＋ 버튼으로 첫 할 일을 등록해 보세요.</p>
       ${sb ? '' : '<p><button class="btn" data-act="demo">예시 데이터로 둘러보기</button></p>'}
@@ -166,6 +169,7 @@ function viewToday() {
   const done = S.followups.filter((f) => f.done_at).sort((a, b) => b.done_at.localeCompare(a.done_at)).slice(0, 30);
   return `
     ${sb ? '' : '<div class="banner">로컬 모드: 이 기기에만 저장됩니다. PC·폰 연동은 ⚙︎ 설정을 보세요.</div>'}
+    ${pwNudge()}
     <div class="stats">${stat('기한 지남', late.length, 'late')}${stat('오늘', tod.length)}${stat('7일 안', week.length)}${stat('체크리스트', nod.length)}</div>
     ${section('기한 지남', late, 'late')}
     ${section('오늘', tod, '', '오늘 날짜로 잡힌 일은 없습니다.')}
@@ -297,7 +301,10 @@ function viewSettings() {
       ${sb
         ? `<p>☁︎ 클라우드(Supabase)에 저장 중입니다. PC와 폰에서 같은 이메일로 로그인하면 함께 보입니다.</p>
            <p class="muted">로그인: ${esc(user?.email || '')}</p>
-           <button class="btn" data-act="logout">로그아웃</button>`
+           <div class="btnrow" style="margin:0">
+             <button class="btn" data-act="setPw">${user?.user_metadata?.has_password ? '비밀번호 변경' : '비밀번호 정하기'}</button>
+             <button class="btn" data-act="logout">로그아웃</button>
+           </div>`
         : `<p>📱 <b>로컬 모드</b>: 이 기기의 브라우저에만 저장됩니다.</p>
            <p class="muted">PC·폰을 연동하려면 README.md의 안내대로 Supabase를 만들고 <code>config.js</code>에 주소와 키를 넣으세요. 그 전에 쓴 데이터는 아래 ‘백업 내보내기’ 후 클라우드에서 ‘가져오기’로 옮길 수 있습니다.</p>`}
     </div>
@@ -315,51 +322,68 @@ function viewSettings() {
 function viewLogin(msg = '') {
   document.body.classList.add('login');
   setHead('심방 후속');
+  const email = localStorage.getItem('svft-email') || '';
   $('#main').innerHTML = `<div class="login-box">
     <div class="logo">🌿</div>
     <h2>심방 후속</h2>
     <p class="muted">심방 뒤 챙길 일을 날짜와 체크리스트로 관리합니다.</p>
     ${msg ? `<p class="banner">${esc(msg)}</p>` : ''}
     <form id="loginForm" class="login-form">
-      <input id="loginEmail" type="email" required autocomplete="email" placeholder="이메일 주소" value="${esc(localStorage.getItem('svft-email') || '')}">
-      <button class="btn primary">로그인 메일 받기</button>
+      <input id="loginEmail" type="email" required autocomplete="username" placeholder="이메일" value="${esc(email)}">
+      <input id="loginPw" type="password" required autocomplete="current-password" placeholder="비밀번호">
+      <button class="btn primary">로그인</button>
     </form>
-    <form id="codeForm" class="login-form" hidden>
-      <p class="muted" id="codeMsg"></p>
-      <input id="loginCode" autocomplete="one-time-code" required placeholder="메일의 링크를 복사해 붙여 넣기">
-      <button class="btn primary">확인</button>
-      <button type="button" class="btn-sm" data-act="relogin">이메일 다시 입력</button>
-    </form>
+    <p style="margin-top:18px"><button class="btn-sm" data-act="linkLogin">비밀번호가 없거나 잊었어요 → 로그인 메일 받기</button></p>
+    <p class="muted" id="linkMsg" style="font-size:14px"></p>
   </div>`;
   $('#loginForm').onsubmit = (e) => {
     e.preventDefault();
-    const email = $('#loginEmail').value.trim();
+    const em = $('#loginEmail').value.trim();
     run(async () => {
-      const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
-      if (error) throw error;
-      localStorage.setItem('svft-email', email);
-      $('#loginForm').hidden = true; $('#codeForm').hidden = false;
-      $('#codeMsg').textContent = `${email} 로 메일을 보냈습니다. PC에서는 메일의 링크를 누르면 됩니다. 폰 홈 화면 앱에서는 메일의 링크를 길게 눌러 복사한 뒤 아래에 붙여 넣으세요.`;
-      $('#loginCode').focus();
+      const { error } = await sb.auth.signInWithPassword({ email: em, password: $('#loginPw').value });
+      if (error) throw new Error(/invalid/i.test(error.message) ? '이메일 또는 비밀번호가 맞지 않습니다' : error.message);
+      localStorage.setItem('svft-email', em);
+      // 화면 전환은 onAuthStateChange(SIGNED_IN)에서
     });
   };
-  $('#codeForm').onsubmit = (e) => {
-    e.preventDefault();
-    run(async () => {
-      const raw = $('#loginCode').value.trim();
-      let params;
-      if (/^\d{6,10}$/.test(raw)) params = { email: $('#loginEmail').value.trim(), token: raw, type: 'email' };
-      else {
-        let u; try { u = new URL(raw); } catch { throw new Error('메일의 링크 전체를 붙여 넣어 주세요'); }
-        const token_hash = u.searchParams.get('token') || u.searchParams.get('token_hash');
-        if (!token_hash) throw new Error('로그인 링크가 아닙니다');
-        params = { token_hash, type: u.searchParams.get('type') || 'magiclink' };
-      }
-      const { data, error } = await sb.auth.verifyOtp(params);
-      if (error) throw error;
-      user = data.user; await db.loadAll(); render();
-    });
-  };
+}
+
+async function sendLoginLink() {
+  const em = $('#loginEmail').value.trim();
+  if (!em) { toast('이메일을 먼저 입력하세요'); $('#loginEmail').focus(); return; }
+  await run(async () => {
+    const { error } = await sb.auth.signInWithOtp({ email: em, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false } });
+    if (error) throw new Error(/rate|seconds/i.test(error.message) ? '메일을 너무 자주 보냈습니다. 잠시 뒤 다시 시도하세요' : error.message);
+    localStorage.setItem('svft-email', em);
+    $('#linkMsg').textContent = `${em} 로 로그인 메일(영문, Supabase 발신)을 보냈습니다. 메일의 링크를 누르면 로그인되고, 이 창도 자동으로 열립니다. 로그인한 뒤 ⚙︎ 설정에서 비밀번호를 정해 두세요.`;
+  });
+}
+
+function openSetPassword() {
+  openSheet(`<form id="pwf">
+    <h2>비밀번호 ${user?.user_metadata?.has_password ? '변경' : '정하기'}</h2>
+    <p class="muted" style="margin:0">정해 두면 PC·폰에서 메일 없이 이메일과 비밀번호로 로그인합니다.</p>
+    <input type="email" autocomplete="username" value="${esc(user?.email || '')}" hidden>
+    <label for="pw1">새 비밀번호 <small>8자 이상</small></label>
+    <input id="pw1" type="password" autocomplete="new-password" minlength="8" required>
+    <label for="pw2">한 번 더</label>
+    <input id="pw2" type="password" autocomplete="new-password" minlength="8" required>
+    <div class="actions"><span class="sp"></span>
+      <button type="button" data-act="close">취소</button>
+      <button class="primary">저장</button>
+    </div>
+  </form>`, (el) => {
+    el.querySelector('#pwf').onsubmit = (e) => {
+      e.preventDefault();
+      const p1 = $('#pw1').value, p2 = $('#pw2').value;
+      if (p1 !== p2) { toast('두 비밀번호가 다릅니다'); return; }
+      run(async () => {
+        const { data, error } = await sb.auth.updateUser({ password: p1, data: { has_password: true } });
+        if (error) throw error;
+        user = data.user; closeSheet(); toast('비밀번호를 저장했습니다'); render();
+      });
+    };
+  });
 }
 
 /* ---------- sheets ---------- */
@@ -626,8 +650,9 @@ document.addEventListener('click', (e) => {
       a.href = URL.createObjectURL(blob); a.download = `심방후속-백업-${today()}.json`; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     },
-    relogin: () => { $('#codeForm').hidden = true; $('#loginForm').hidden = false; },
-    logout: () => run(async () => { await sb.auth.signOut(); location.reload(); }),
+    linkLogin: () => sendLoginLink(),
+    setPw: () => openSetPassword(),
+    logout: () => run(async () => { await sb.auth.signOut(); }),
   };
   actions[act]?.();
 });
@@ -672,6 +697,15 @@ async function init() {
       const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
       sb = createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
       const { data: { session } } = await sb.auth.getSession();
+      // 다른 탭(메일 링크)이나 이 탭에서 로그인·로그아웃하면 화면을 바로 바꾼다
+      sb.auth.onAuthStateChange((event, s2) => {
+        if (event === 'SIGNED_IN' && s2 && !user) {
+          user = s2.user;
+          setTimeout(() => run(async () => { await db.loadAll(); render(); }), 0);
+        } else if (event === 'SIGNED_OUT') {
+          user = null; for (const t of TABLES) S[t] = []; viewLogin();
+        } else if (s2) user = s2.user;
+      });
       if (!session) return viewLogin();
       user = session.user;
       if (location.search.includes('code=') || location.hash.includes('access_token')) history.replaceState(null, '', location.pathname);
