@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>심방 후속</title>
+<meta name="theme-color" content="#2f5d50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="심방 후속">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div>
+    <h1 id="title">심방 후속</h1>
+    <div id="sub"></div>
+  </div>
+  <button class="icon-btn" data-act="settings" aria-label="설정">⚙︎</button>
+</header>
+
+<main id="main"><p class="muted center pad">불러오는 중…</p></main>
+
+<button id="fab" data-act="addF" aria-label="후속조치 추가">＋</button>
+
+<nav id="tabs">
+  <button data-act="tab" data-tab="today"><span>☀︎</span>오늘</button>
+  <button data-act="tab" data-tab="cal"><span>▦</span>캘린더</button>
+  <button data-act="tab" data-tab="members"><span>☺︎</span>성도</button>
+</nav>
+
+<div id="sheetWrap" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
